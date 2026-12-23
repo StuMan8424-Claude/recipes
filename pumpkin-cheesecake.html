@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pumpkin Cheesecake</title>
+<style>
+:root{--fg:#222;--muted:#666;--line:#ddd;--accent:#b4532a;--bg:#fffdf9;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--fg:#eee;--muted:#aaa;--line:#3a3a3a;--accent:#f0a070;--bg:#161616;--card:#1f1f1f}}
+*{box-sizing:border-box}body{margin:0;padding:16px;font:17px/1.45 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;color:var(--fg);background:var(--bg)}
+main{max-width:720px;margin:0 auto}h1{font-size:1.6rem;margin:0 0 4px}
+h2{font-size:1.25rem;margin:32px 0 8px;color:var(--accent);border-bottom:2px solid var(--line);padding-bottom:4px}
+h3{font-size:1rem;margin:0 0 4px}.meta,.note{color:var(--muted);font-size:.9rem}
+.vessel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px 6px;margin:12px 0}
+ul{list-style:none;margin:0;padding:0}label{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+li:first-child label{border-top:none}input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+input:checked+span{text-decoration:line-through;color:var(--muted)}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-top:10px;color:var(--muted)}
+button{font:inherit;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+a{color:var(--accent)}@media print{.toolbar button{display:none}}
+</style>
+</head>
+<body>
+<main>
+<p><a href="./">← All recipes</a></p>
+<h1>Pumpkin Cheesecake</h1>
+<div class="meta">Gingersnap crust &amp; dark brown sugar · 12 slices · 30 min prep, 1 hr bake, 4+ hrs chill</div>
+<div class="toolbar"><span id="count"></span><button id="reset" type="button">Reset checks</button></div>
+<h2>Gingersnap crust</h2><div class="vessel"><ul><li><label><input type="checkbox"><span>1½ cups fine gingersnap crumbs (6–7 oz, about 25–30 crisp cookies)</span></label></li><li><label><input type="checkbox"><span>5–6 Tbsp unsalted butter, melted (start with 5)</span></label></li></ul></div><h2>Filling</h2><div class="vessel"><ul><li><label><input type="checkbox"><span>24 oz cream cheese, room temperature</span></label></li><li><label><input type="checkbox"><span>1½ cups packed dark brown sugar</span></label></li><li><label><input type="checkbox"><span>15 oz pumpkin puree (Libby’s, or well-drained homemade)</span></label></li><li><label><input type="checkbox"><span>4 large eggs, room temperature</span></label></li><li><label><input type="checkbox"><span>¼ cup sour cream</span></label></li><li><label><input type="checkbox"><span>2 Tbsp all-purpose flour</span></label></li><li><label><input type="checkbox"><span>2½ tsp pumpkin pie spice, plus more for dusting</span></label></li><li><label><input type="checkbox"><span>¼ tsp salt</span></label></li><li><label><input type="checkbox"><span>1 Tbsp vanilla extract</span></label></li></ul></div><h2>Optional toppings</h2><div class="vessel"><ul><li><label><input type="checkbox"><span>Caramel or butterscotch sauce</span></label></li><li><label><input type="checkbox"><span>Whipped cream (rum version: 1 cup heavy cream, 2 Tbsp sugar, about 1 tsp clear rum)</span></label></li></ul></div><h2>Instructions</h2><div class="vessel"><ul><li><label><input type="checkbox"><span>Heat the oven to 350°F. Process the gingersnaps to fine, sandy crumbs.</span></label></li><li><label><input type="checkbox"><span>Mix crumbs with 5 Tbsp butter; add the 6th only if they won’t hold. Press into a 9-inch springform (3-inch sides), about ½ inch up the walls.</span></label></li><li><label><input type="checkbox"><span>Bake on a foil-lined sheet 8–10 minutes. Cool to room temperature.</span></label></li><li><label><input type="checkbox"><span>Lower the oven to 325°F.</span></label></li><li><label><input type="checkbox"><span>Beat cream cheese and brown sugar with the paddle on medium about 5 minutes, until lump-free. Scrape once.</span></label></li><li><label><input type="checkbox"><span>Separately whisk pumpkin, eggs, sour cream, flour, spice, salt and vanilla.</span></label></li><li><label><input type="checkbox"><span>Add the pumpkin mixture to the cream cheese and mix on low just until combined.</span></label></li><li><label><input type="checkbox"><span>Pour over the crust and tap the pan about 15 times to release bubbles.</span></label></li><li><label><input type="checkbox"><span>Put a loaf pan half-filled with hot water on the lower rack. Bake on the center rack 50–60 minutes, until the edges are set and the center 3 inches jiggle. Go by the jiggle, not the color.</span></label></li><li><label><input type="checkbox"><span>Turn the oven off, prop the door with a wooden spoon (keep it closed on a gas oven) and leave 30 minutes.</span></label></li><li><label><input type="checkbox"><span>Run a knife around the edge and cool on a rack about 2 hours.</span></label></li><li><label><input type="checkbox"><span>Cover and chill at least 4 hours or overnight.</span></label></li><li><label><input type="checkbox"><span>Remove the ring, slice with a hot, wiped knife, top and dust with spice.</span></label></li></ul></div><h2>Tips</h2><p>Keeps covered in the fridge up to 5 days, or freezes up to 3 months. For a milder filling, use 1¼ cups dark brown sugar plus ¼ cup granulated.</p><p class="meta">Adapted from <a href="https://natashaskitchen.com/pumpkin-cheesecake-recipe/">Natasha’s Kitchen</a>.</p>
+</main>
+<script>var KEY='pumpkin-cheesecake-checks';
+(function(){var b=[].slice.call(document.querySelectorAll('input[type=checkbox]')),s=[];
+try{s=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
+b.forEach(function(x,i){x.checked=!!s[i]});
+function u(){document.getElementById('count').textContent=b.filter(function(x){return x.checked}).length+' of '+b.length+' checked';
+try{localStorage.setItem(KEY,JSON.stringify(b.map(function(x){return x.checked})))}catch(e){}}
+b.forEach(function(x){x.addEventListener('change',u)});
+document.getElementById('reset').addEventListener('click',function(){b.forEach(function(x){x.checked=false});u()});u()})();</script>
+</body>
+</html>
