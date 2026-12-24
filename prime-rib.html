@@ -153,6 +153,7 @@
     <div class="trow">
       <label>Time <input type="time" id="tat"></label>
       <button class="pri" id="tadd" type="button">Log</button>
+      <button class="mini" id="toff" type="button">Oven off</button>
       <span class="tl">Leave time blank for now</span>
     </div>
   </div>
@@ -256,7 +257,7 @@ function li(o,withTools){
   lab.appendChild(cb);lab.appendChild(sp);el.appendChild(lab);
   o.el=el;o.cb=cb;o.mt=sp.querySelector('.m');o.sm=sp.querySelector('small');
   cb.addEventListener('change',function(){S.checks[o.id]=cb.checked;if(o.id==='b5')S.offAt=cb.checked?Date.now():0;save();update();});
-  if(withTools&&(o.tm||o.probe)){
+  if(withTools&&o.tm){
     var tl=document.createElement('div');tl.className='tools';
     (o.tm||[]).forEach(function(t,i){
       var b=document.createElement('button');b.type='button';var mm=function(){return typeof t[1]==='function'?t[1]():t[1];};
@@ -264,20 +265,6 @@ function li(o,withTools){
       (o.tb=o.tb||[]).push(function(){b.textContent='⏱ '+fmtMin(mm())+' · '+t[0];});
       b.addEventListener('click',function(){startTimer(o.id+'-'+i,t[0],mm()*60);});tl.appendChild(b);
     });
-    if(o.probe){
-      var pr=document.createElement('div');pr.className='probe';
-      pr.innerHTML='Probe now: <input type="number" inputmode="numeric" placeholder="°F"> <span class="verdict"></span>';
-      var inp=pr.querySelector('input'),vd=pr.querySelector('.verdict');
-      inp.addEventListener('input',function(){
-        var tgt=o.probe==='target'?S.target:offT(),v=parseFloat(inp.value);
-        if(isNaN(v)){vd.textContent='';return;}
-        var d=tgt-v;
-        vd.textContent=d>0?(d+'° to go (target '+tgt+'°F)'):(d===0?'At target — '+(o.probe==='target'?'pull it out!':'move on'):('Over by '+(-d)+'°'));
-        vd.style.color=d<=0?'#2e7d32':'var(--ink)';
-      });
-      o.inp=inp;inp.dispatchEvent(new Event('input'));
-      tl.appendChild(pr);
-    }
     el.appendChild(tl);
   }
   return el;
@@ -567,6 +554,7 @@ function logAll(){
   $('tlog2').style.display=S.n>1?'':'none';$('tin2w').style.display=S.n>1?'':'none';
   $('tinl').textContent=S.n>1?'Roast 1 probe':'Probe';
   [0,1].forEach(function(i){$(i?'tlog2':'tlog').querySelector('h3').textContent=S.n>1?'Roast '+(i+1)+' ('+S.wts[i]+' lb) temperature log':'Temperature log & finish estimate';});
+  $('toff').textContent=S.checks.b5?'Oven is off · undo':'Oven off';
   LOGS[0]();if(S.n>1)LOGS[1]();
 }
 window.__logUI=logAll;
@@ -588,6 +576,13 @@ function addEntry(){
   if(did){$('tat').value='';save();logAll();}
 }
 $('tadd').addEventListener('click',addEntry);
+/* same effect as checking the "turn the oven OFF" step; uses the Time field if filled */
+$('toff').addEventListener('click',function(){
+  if(S.checks.b5){S.checks.b5=false;S.offAt=0;save();update();return;}
+  var t=Date.now(),a=$('tat').value;
+  if(a){t=atTime(a,Date.now());if(t>Date.now()+600000)t-=86400000;}
+  addEntry();$('tat').value='';S.checks.b5=true;S.offAt=t;save();update();
+});
 ['tin','tin2','oven'].forEach(function(id){$(id).addEventListener('keydown',function(e){if(e.key==='Enter')addEntry();});});
 
 /* ---------- saved data ---------- */
