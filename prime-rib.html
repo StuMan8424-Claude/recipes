@@ -106,6 +106,10 @@
     <span class="seg" id="cnt"><button type="button" data-n="1">1 roast</button><button type="button" data-n="2">2 roasts</button></span>
   </div>
   <div class="panel noprint scale">
+    <span>Oven temp</span>
+    <span class="seg" id="otemp"><button type="button" data-o="200">200°F (recipe)</button><button type="button" data-o="250">250°F (faster)</button></span>
+  </div>
+  <div class="panel noprint scale">
     <label>Roast 1 <input type="number" id="w0" step="0.25" min="2" max="16" inputmode="decimal"> lb</label>
     <label id="w1l">Roast 2 <input type="number" id="w1" step="0.25" min="2" max="16" inputmode="decimal"> lb</label>
   </div>
@@ -152,7 +156,7 @@
     <div id="tstat"></div>
     <div class="tl" id="tlist"></div>
     <div class="trow"><button class="mini" id="tundo" type="button">Undo last</button><button class="mini" id="tclr" type="button">Clear log</button></div>
-    <p class="tl" style="margin:6px 0 0">How it estimates: the center of the roast approaches the oven temperature exponentially (Newton's law of heating). While the oven is on, the page fits a line to ln(oven − probe) against time from your readings and solves for when it reaches 110°F. After you check off "oven OFF", it fits the heating rate against temperature to find where the roast levels off and when it crosses your target. It's a rough guide that gets better with more readings: log one every 10–15 minutes. The thermometer always wins.</p>
+    <p class="tl" style="margin:6px 0 0">How it estimates: the center of the roast approaches the oven temperature exponentially (Newton's law of heating). While the oven is on, the page fits a line to ln(oven − probe) against time from your readings and solves for when it reaches the oven-off temperature. After you check off "oven OFF", it fits the heating rate against temperature to find where the roast levels off and when it crosses your target. It's a rough guide that gets better with more readings: log one every 10–15 minutes. The thermometer always wins.</p>
   </div>
   <ol id="s2"></ol>
 
@@ -184,6 +188,10 @@ function save(){
 /* roasts: count and weights */
 S.n=(S.n===2)?2:1;
 if(!Array.isArray(S.wts)||S.wts.length<2)S.wts=[S.wt||7,S.wt||7];
+/* 250°F: about 30% less oven time and an earlier oven-off (estimates, not from the recipe) */
+function hot(){return S.temp===250;}
+function tk(){return hot()?0.7:1;}
+function offT(){return hot()?105:110;}
 function sync(){S.wt=Math.max.apply(null,S.wts.slice(0,S.n));}
 function TW(){return S.wts.slice(0,S.n).reduce(function(a,b){return a+b;},0);}
 function fo(){return Math.pow(S.wt/7,2/3);}
@@ -219,11 +227,11 @@ var S1=[
  {id:'a3',t:function(){if(S.n>1)return 'Rub '+vol(6*S.wts[0]/7)+' salt over the first roast and '+vol(6*S.wts[1]/7)+' over the second, and into the slits.';return 'Rub the '+vol(6*S.wt/7)+' salt over the roast and into the slits.';},n:'Set the meat back on the bones on a large plate. Refrigerate <b class="t">uncovered</b> for 24 to 96 hours.'}
 ];
 var S2=[
- {id:'b1',t:'Heat the oven to 200°F with the rack in the middle.'},
+ {id:'b1',t:function(){return 'Heat the oven to '+(hot()?250:200)+'°F with the rack in the middle.';}},
  {id:'b2',t:function(){return S.n>1?'Sear the roasts one at a time.':'Sear the roast.';},n:'Heat the oil in the skillet over high heat until just smoking. Sear the sides and top (not the bone side) for 6–8 minutes total.',tm:[['Sear',8]]},
  {id:'b3',t:function(){return S.n>1?'Cool each roast 10 minutes, then tie it back onto its bones.':'Cool 10 minutes, then tie the roast back onto the bones.';},n:'Use two lengths of twine between the ribs.',tm:[['Cool',10]]},
- {id:'b4',t:function(){return S.n>1?'Roast both to 110°F (probe each one).':'Roast to 110°F.';},n:function(){var f=fr();return (S.n>1?'Leave 1-2 inches between the roasts. ':'')+'Set it fat side up on the wire rack over the baking sheet. Season with pepper. Takes <b class="t">'+frac(Math.round(180*f/60*2)/2)+'–'+frac(Math.round(240*f/60*2)/2)+' hours</b>'+((S.n===1&&S.wt===7)?'':' (estimated for '+descr()+')')+'.';},tm:[['Check temp',function(){return Math.round(150*fr()/5)*5;}]],probe:110},
- {id:'b5',t:function(){return S.n>1?'Turn the oven OFF when the slower roast reaches 110°F and leave both inside.':'Turn the oven OFF and leave the roast inside.';},n:function(){return 'Open the door as little as possible. Wait until it hits <b class="t">'+(S.target===120?'120°F (rare)':'125°F (medium-rare)')+'</b>, 30–75 more minutes.';},tm:[['Check temp',30]],probe:'target'},
+ {id:'b4',t:function(){return S.n>1?'Roast both to '+offT()+'°F (probe each one).':'Roast to '+offT()+'°F.';},n:function(){var f=fr()*tk();return (S.n>1?'Leave 1-2 inches between the roasts. ':'')+'Set it fat side up on the wire rack over the baking sheet. Season with pepper. Takes <b class="t">'+frac(Math.round(180*f/60*2)/2)+'–'+frac(Math.round(240*f/60*2)/2)+' hours</b>'+((S.n===1&&S.wt===7)?'':' (estimated for '+descr()+')')+'.';},tm:[['Check temp',function(){return Math.round(150*fr()*tk()/5)*5;}]],probe:'off'},
+ {id:'b5',t:function(){return S.n>1?'Turn the oven OFF when the slower roast reaches '+offT()+'°F and leave both inside.':'Turn the oven OFF and leave the roast inside.';},n:function(){return 'Open the door as little as possible. Wait until it hits <b class="t">'+(S.target===120?'120°F (rare)':'125°F (medium-rare)')+'</b>, '+(hot()?'about 20–55':'30–75')+' more minutes.';},tm:[['Check temp',30]],probe:'target'},
  {id:'b6',t:function(){return S.n>1?'Remove the roasts and tent each loosely with foil.':'Remove the roast and tent it loosely with foil.';},n:'Leave it on the baking sheet. Rest <b class="t">30–75 minutes</b>.',tm:[['Rest (min)',30]]},
  {id:'b7',t:'Heat the broiler with the rack about 8 inches from the element.',n:'Shape the foil into a 3-inch ball and tuck it under the ribs to lift the fat cap.'},
  {id:'b8',t:'Broil until the top is deeply browned and crisp.',n:'2–8 minutes. Watch closely.',tm:[['Check browning',2]]},
@@ -255,7 +263,7 @@ function li(o,withTools){
       pr.innerHTML='Probe now: <input type="number" inputmode="numeric" placeholder="°F"> <span class="verdict"></span>';
       var inp=pr.querySelector('input'),vd=pr.querySelector('.verdict');
       inp.addEventListener('input',function(){
-        var tgt=o.probe==='target'?S.target:o.probe,v=parseFloat(inp.value);
+        var tgt=o.probe==='target'?S.target:offT(),v=parseFloat(inp.value);
         if(isNaN(v)){vd.textContent='';return;}
         var d=tgt-v;
         vd.textContent=d>0?(d+'° to go (target '+tgt+'°F)'):(d===0?'At target — '+(o.probe==='target'?'pull it out!':'move on'):('Over by '+(-d)+'°'));
@@ -318,6 +326,13 @@ function sizeUI(){
   $('scalenote').textContent=(S.n===1&&S.wt===7)?'The recipe is written for a 7-pound, 3-bone roast.':(S.n>1?'Two roasts: cooking time follows the larger roast plus about 20% for the fuller oven, and salt is split by weight. ':'')+'Salt, roast time and the timeline are scaled from the 7-pound original. The time scaling is an estimate: trust the thermometer, and start checking early.';
 }
 
+/* ---------- oven temperature ---------- */
+function tempUI(){
+  [].forEach.call($('otemp').children,function(b){b.classList.toggle('on',+b.dataset.o===(hot()?250:200));});
+  ALL.forEach(function(o){if(o.inp)o.inp.dispatchEvent(new Event('input'));});
+}
+[].forEach.call($('otemp').children,function(b){b.addEventListener('click',function(){S.temp=S.oven=+b.dataset.o;$('oven').value=S.oven;save();tempUI();text();update();plan();});});
+
 /* ---------- doneness ---------- */
 [].forEach.call($('done').children,function(b){
   b.addEventListener('click',function(){S.target=+b.dataset.t;save();doneUI();text();
@@ -332,8 +347,8 @@ function plan(){
   var v=$('serve').value||'18:00';S.serve=v;save();
   var p=v.split(':'),serve=new Date();serve.setHours(+p[0],+p[1],0,0);
   function at(minBack){return new Date(serve.getTime()-minBack*60000);}
-  var f=fo(), g=fr(), O=Math.round(50*f), R=Math.round(210*g);
-  var pn=(S.n===1&&S.wt===7)?'Based on the recipe’s ranges for a 7 lb roast: roast 3–4 hrs, oven-off wait 30–75 min, rest 30–75 min.':'Scaled estimate for '+descr()+' (the recipe was tested on one 7 lb roast): roast about '+frac(Math.round(180*g/60*2)/2)+'–'+frac(Math.round(240*g/60*2)/2)+' hrs, oven-off wait about '+Math.round(30*f)+'–'+Math.round(75*f)+' min, rest 30–75 min.';
+  var f=fo()*tk(), g=fr()*tk(), O=Math.round(50*f), R=Math.round(210*g);
+  var pn=(S.n===1&&S.wt===7&&!hot())?'Based on the recipe’s ranges for a 7 lb roast: roast 3–4 hrs, oven-off wait 30–75 min, rest 30–75 min.':'Scaled estimate for '+descr()+' (the recipe was tested on one 7 lb roast at 200°F): roast about '+frac(Math.round(180*g/60*2)/2)+'–'+frac(Math.round(240*g/60*2)/2)+' hrs, oven-off wait about '+Math.round(30*f)+'–'+Math.round(75*f)+' min, rest 30–75 min.';
   $('plannote').textContent=pn;
   // mid estimates (minutes): carve 10, broil 5, rest 45, oven-off 50, roast 210, pre-roast: tie 10 + sear 8 + cool handling ≈ 25
   var ovenIn=at(10+5+45+O+R), sear=new Date(ovenIn.getTime()-28*60000);
@@ -341,9 +356,9 @@ function plan(){
   var salt=new Date(searLate.getTime()-24*3600000);
   var rows=[
    [hm(salt)+' (24+ hrs ahead)','Salt &amp; score the roast, refrigerate uncovered <small>(24 hrs minimum; this is set from the safest start below)</small>'],
-   [hm(sear),'Start searing, then cool and tie <small>(heat the 200°F oven now too)</small>'],
+   [hm(sear),'Start searing, then cool and tie <small>(heat the '+(hot()?250:200)+'°F oven now too)</small>'],
    [hm(ovenIn),'Roast goes in the oven <small>(likely finish estimate; if you want zero risk, start by '+hm(searLate)+' + 28 min)</small>'],
-   [hm(at(10+5+45+O)),'~110°F: turn oven off'],
+   [hm(at(10+5+45+O)),'~'+offT()+'°F: turn oven off'],
    [hm(at(10+5+45)),'Out at target temp, tent and rest'],
    [hm(at(10+5)),'Broil to crisp the top'],
    [hm(at(10)),'Carve'],
@@ -431,14 +446,14 @@ function draw(){
   var L=S[key],box=q('tstat'),svg=q('tchart');
   if(!L.length){svg.innerHTML='';box.innerHTML='<p class="tl">Enter a probe reading and tap Log now to start. Your readings and estimates show up here.</p>';q('tlist').innerHTML='';return;}
   var start=L[0].t,pts=L.map(function(p){return {x:(p.t-start)/60000,T:p.T,t:p.t};}),last=pts[pts.length-1];
-  var f=S.n>1?Math.pow(S.wts[key==='log'?0:1]/7,2/3):fo(),O=Math.round(50*f),tgt=S.target,Tov=S.oven,msg=[],fn=null,fnEnd=null,offX=null,tgtX=null,targetMs=null;
+  var f=(S.n>1?Math.pow(S.wts[key==='log'?0:1]/7,2/3):fo())*tk(),O=Math.round(50*f),tgt=S.target,Tov=S.oven,msg=[],fn=null,fnEnd=null,offX=null,tgtX=null,targetMs=null;
   if(!S.offAt){
-    if(last.T>=110){msg.push(S.n>1?'<b>At '+last.T+'°F.</b> Turn the oven off (step 5) once the other roast reaches 110°F too.':'<b>At '+last.T+'°F, so turn the oven off now (step 5).</b> The target should follow in roughly '+Math.round(30*f)+'–'+Math.round(75*f)+' min.');}
+    if(last.T>=offT()){msg.push(S.n>1?'<b>At '+last.T+'°F.</b> Turn the oven off (step 5) once the other roast reaches '+offT()+'°F too.':'<b>At '+last.T+'°F, so turn the oven off now (step 5).</b> The target should follow in roughly '+Math.round(30*f)+'–'+Math.round(75*f)+' min.');}
     else{
-      var a=e1(pts,Tov,110),b=e1(pts.slice(-4),Tov,110);
+      var a=e1(pts,Tov,offT()),b=e1(pts.slice(-4),Tov,offT());
       if(a){
         var ta=Math.max(last.t,start+a.tt*60000),tb=b?Math.max(last.t,start+b.tt*60000):ta,lo=Math.min(ta,tb),hi=Math.max(ta,tb),mid=(ta+tb)/2;
-        msg.push('Heating time constant ≈ <b>'+Math.round(a.tau)+' min</b>. Estimated to reach 110°F (oven off) at <b>'+hmm(lo)+(hi-lo>300000?'–'+hmm(hi):'')+'</b>.');
+        msg.push('Heating time constant ≈ <b>'+Math.round(a.tau)+' min</b>. Estimated to reach '+offT()+'°F (oven off) at <b>'+hmm(lo)+(hi-lo>300000?'–'+hmm(hi):'')+'</b>.');
         targetMs=mid+O*60000;
         msg.push('Then about '+O+' min with the oven off to reach '+tgt+'°F, so the target at about <b>'+hmm(targetMs)+'</b>.');
         fn=a.fn;fnEnd=Math.max(last.x,(mid-start)/60000);offX=(mid-start)/60000;tgtX=(targetMs-start)/60000;
@@ -470,7 +485,7 @@ function draw(){
   var s='',step=(ymax-ymin)>80?20:10,v;
   for(v=ymin;v<=ymax;v+=step)s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" style="stroke:var(--line)"/><text x="'+(pl-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="11" style="fill:var(--muted)">'+v+'</text>';
   for(i=0;i<=4;i++){var xx=xmax*i/4;s+='<text x="'+X(xx)+'" y="'+(H-8)+'" text-anchor="middle" font-size="11" style="fill:var(--muted)">'+hmm(start+xx*60000)+'</text>';}
-  [[110,'110°F oven off'],[tgt,tgt+'°F target']].forEach(function(l){s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(l[0])+'" y2="'+Y(l[0])+'" stroke-dasharray="5 4" style="stroke:#2e7d32"/><text x="'+(W-pr-2)+'" y="'+(Y(l[0])-3)+'" text-anchor="end" font-size="11" style="fill:#2e7d32">'+l[1]+'</text>';});
+  [[offT(),offT()+'°F oven off'],[tgt,tgt+'°F target']].forEach(function(l){s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(l[0])+'" y2="'+Y(l[0])+'" stroke-dasharray="5 4" style="stroke:#2e7d32"/><text x="'+(W-pr-2)+'" y="'+(Y(l[0])-3)+'" text-anchor="end" font-size="11" style="fill:#2e7d32">'+l[1]+'</text>';});
   if(fn&&fnEnd>last.x){var d='M'+X(last.x)+' '+Y(last.T),n=30,k;for(k=1;k<=n;k++){var xq=last.x+(fnEnd-last.x)*k/n;d+=' L'+X(xq)+' '+Y(Math.min(ymax,Math.max(ymin,fn(xq))));}
     s+='<path d="'+d+'" fill="none" stroke-dasharray="6 4" stroke-width="2" style="stroke:var(--accent)"/>';}
   if(offX!=null&&!S.offAt)s+='<line x1="'+X(offX)+'" x2="'+X(offX)+'" y1="'+pt+'" y2="'+(H-pb)+'" stroke-dasharray="2 4" style="stroke:var(--muted)"/>';
@@ -526,8 +541,8 @@ $('oven').value=S.oven;$('oven').addEventListener('input',function(){var v=parse
 function saveInfo(){
   $('saveinfo').textContent=STORE.ok?'Checks, readings, timers and settings are saved on this device and reload with the page. Safari can clear a site’s data after about a week without a visit, so copy a backup code if you want to keep them.':STORE.tab?'This browser is blocking permanent storage (private mode or an embedded viewer), so data is kept for this tab only and can be lost if the page is closed or reset. Copy a backup code to be safe.':'This viewer is not saving anything. Copy a backup code to keep your progress.';
 }
-function refreshAll(){sync();$('serve').value=S.serve;$('oven').value=S.oven;sizeUI();doneUI();text();update();plan();tick();logAll();chipsUI();}
-function defaults(){return {n:1,wts:[7,7],checks:{},wt:7,serve:'18:00',target:125,timers:{},log:[],log2:[],oven:200,offAt:0};}
+function refreshAll(){sync();$('serve').value=S.serve;$('oven').value=S.oven;sizeUI();tempUI();doneUI();text();update();plan();tick();logAll();chipsUI();}
+function defaults(){return {n:1,wts:[7,7],checks:{},wt:7,serve:'18:00',target:125,timers:{},log:[],log2:[],oven:200,offAt:0,temp:200};}
 $('bk').addEventListener('click',function(){
   var code='PRIB1:'+btoa(JSON.stringify(S)),bx=$('bkbox');bx.style.display='block';bx.value=code;
   var done=function(ok){$('bkmsg').textContent=ok?'Backup code copied. Paste it somewhere safe (Notes, a message to yourself).':'Select the code above and copy it manually.';};
@@ -557,7 +572,7 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)save(
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 save();
 
-sizeUI();doneUI();text();update();plan();tick();logAll();
+sizeUI();tempUI();doneUI();text();update();plan();tick();logAll();
 })();
 </script>
 </body>
