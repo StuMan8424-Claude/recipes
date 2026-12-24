@@ -331,7 +331,7 @@ function tempUI(){
   [].forEach.call($('otemp').children,function(b){b.classList.toggle('on',+b.dataset.o===(hot()?250:200));});
   ALL.forEach(function(o){if(o.inp)o.inp.dispatchEvent(new Event('input'));});
 }
-[].forEach.call($('otemp').children,function(b){b.addEventListener('click',function(){S.temp=S.oven=+b.dataset.o;$('oven').value=S.oven;save();tempUI();text();update();plan();});});
+[].forEach.call($('otemp').children,function(b){b.addEventListener('click',function(){var had=S.log.length||(S.log2||[]).length;if(+b.dataset.o!==(hot()?250:200))S.ovenAt=had?Date.now():0;S.temp=S.oven=+b.dataset.o;$('oven').value=S.oven;save();tempUI();text();update();plan();});});
 
 /* ---------- doneness ---------- */
 [].forEach.call($('done').children,function(b){
@@ -450,7 +450,7 @@ function draw(){
   if(!S.offAt){
     if(last.T>=offT()){msg.push(S.n>1?'<b>At '+last.T+'°F.</b> Turn the oven off (step 5) once the other roast reaches '+offT()+'°F too.':'<b>At '+last.T+'°F, so turn the oven off now (step 5).</b> The target should follow in roughly '+Math.round(30*f)+'–'+Math.round(75*f)+' min.');}
     else{
-      var a=e1(pts,Tov,offT()),b=e1(pts.slice(-4),Tov,offT());
+      var now=pts.filter(function(p){return p.t>=(S.ovenAt||0)-60000;}),a=e1(now,Tov,offT()),b=e1(now.slice(-4),Tov,offT());
       if(a){
         var ta=Math.max(last.t,start+a.tt*60000),tb=b?Math.max(last.t,start+b.tt*60000):ta,lo=Math.min(ta,tb),hi=Math.max(ta,tb),mid=(ta+tb)/2;
         msg.push('Heating time constant ≈ <b>'+Math.round(a.tau)+' min</b>. Estimated to reach '+offT()+'°F (oven off) at <b>'+hmm(lo)+(hi-lo>300000?'–'+hmm(hi):'')+'</b>.');
@@ -542,7 +542,7 @@ function saveInfo(){
   $('saveinfo').textContent=STORE.ok?'Checks, readings, timers and settings are saved on this device and reload with the page. Safari can clear a site’s data after about a week without a visit, so copy a backup code if you want to keep them.':STORE.tab?'This browser is blocking permanent storage (private mode or an embedded viewer), so data is kept for this tab only and can be lost if the page is closed or reset. Copy a backup code to be safe.':'This viewer is not saving anything. Copy a backup code to keep your progress.';
 }
 function refreshAll(){sync();$('serve').value=S.serve;$('oven').value=S.oven;sizeUI();tempUI();doneUI();text();update();plan();tick();logAll();chipsUI();}
-function defaults(){return {n:1,wts:[7,7],checks:{},wt:7,serve:'18:00',target:125,timers:{},log:[],log2:[],oven:200,offAt:0,temp:200};}
+function defaults(){return {n:1,wts:[7,7],checks:{},wt:7,serve:'18:00',target:125,timers:{},log:[],log2:[],oven:200,offAt:0,temp:200,ovenAt:0};}
 $('bk').addEventListener('click',function(){
   var code='PRIB1:'+btoa(JSON.stringify(S)),bx=$('bkbox');bx.style.display='block';bx.value=code;
   var done=function(ok){$('bkmsg').textContent=ok?'Backup code copied. Paste it somewhere safe (Notes, a message to yourself).':'Select the code above and copy it manually.';};
