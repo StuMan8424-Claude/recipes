@@ -301,9 +301,9 @@ $('reset').addEventListener('click',function(){S.checks={};S.offAt=0;save();upda
 $('print').addEventListener('click',function(){try{window.print();}catch(e){}});
 
 /* ---------- roast size ---------- */
-function setW(w){S.wts=[w,w];sync();save();sizeUI();text();update();plan();logUI();}
-[].forEach.call($('cnt').children,function(b){b.addEventListener('click',function(){S.n=+b.dataset.n;sync();save();sizeUI();text();update();plan();logUI();});});
-[0,1].forEach(function(i){$('w'+i).addEventListener('change',function(){var v=parseFloat(this.value);if(!(v>=2&&v<=16)){sizeUI();return;}S.wts[i]=Math.round(v*4)/4;sync();save();sizeUI();text();update();plan();logUI();});});
+function setW(w){S.wts=[w,w];sync();save();sizeUI();text();update();plan();logAll();}
+[].forEach.call($('cnt').children,function(b){b.addEventListener('click',function(){S.n=+b.dataset.n;sync();save();sizeUI();text();update();plan();logAll();});});
+[0,1].forEach(function(i){$('w'+i).addEventListener('change',function(){var v=parseFloat(this.value);if(!(v>=2&&v<=16)){sizeUI();return;}S.wts[i]=Math.round(v*4)/4;sync();save();sizeUI();text();update();plan();logAll();});});
 var sizes=[4,5,6,7,8,9,10,12];
 sizes.forEach(function(w){var b=document.createElement('button');b.type='button';b.textContent=w;b.dataset.w=w;
   b.addEventListener('click',function(){setW(w);});$('wt').appendChild(b);});
@@ -424,13 +424,16 @@ function e2(pts,Tt){
   return {tt:last.x+t,Ti:Ti,n:r.length,fn:function(x){return Ti-(Ti-last.T)*Math.exp(-k*(x-last.x));}};
 }
 function hmm(ms){var d=new Date(ms),h=d.getHours()%12||12,m=d.getMinutes();return h+':'+(m<10?'0':'')+m;}
-function logUI(){
-  var L=S.log,box=$('tstat'),svg=$('tchart');
-  if(!L.length){svg.innerHTML='';box.innerHTML='<p class="tl">Enter a probe reading and tap Log now to start. Your readings and estimates show up here.</p>';$('tlist').innerHTML='';return;}
+S.log2=Array.isArray(S.log2)?S.log2:[];
+function makeLog(sfx,key){
+function q(id){return $(id+sfx);}
+function draw(){
+  var L=S[key],box=q('tstat'),svg=q('tchart');
+  if(!L.length){svg.innerHTML='';box.innerHTML='<p class="tl">Enter a probe reading and tap Log now to start. Your readings and estimates show up here.</p>';q('tlist').innerHTML='';return;}
   var start=L[0].t,pts=L.map(function(p){return {x:(p.t-start)/60000,T:p.T,t:p.t};}),last=pts[pts.length-1];
-  var f=fo(),O=Math.round(50*f),tgt=S.target,Tov=S.oven,msg=[],fn=null,fnEnd=null,offX=null,tgtX=null,targetMs=null;
+  var f=S.n>1?Math.pow(S.wts[key==='log'?0:1]/7,2/3):fo(),O=Math.round(50*f),tgt=S.target,Tov=S.oven,msg=[],fn=null,fnEnd=null,offX=null,tgtX=null,targetMs=null;
   if(!S.offAt){
-    if(last.T>=110){msg.push('<b>At '+last.T+'°F, so turn the oven off now (step 5).</b> The target should follow in roughly '+Math.round(30*f)+'–'+Math.round(75*f)+' min.');}
+    if(last.T>=110){msg.push(S.n>1?'<b>At '+last.T+'°F.</b> Turn the oven off (step 5) once the other roast reaches 110°F too.':'<b>At '+last.T+'°F, so turn the oven off now (step 5).</b> The target should follow in roughly '+Math.round(30*f)+'–'+Math.round(75*f)+' min.');}
     else{
       var a=e1(pts,Tov,110),b=e1(pts.slice(-4),Tov,110);
       if(a){
@@ -475,41 +478,56 @@ function logUI(){
   s+='<polyline fill="none" stroke-width="2" style="stroke:var(--accent)" points="'+pts.map(function(p){return X(p.x)+','+Y(p.T);}).join(' ')+'"/>';
   pts.forEach(function(p){s+='<circle cx="'+X(p.x)+'" cy="'+Y(p.T)+'" r="4" style="fill:var(--accent)"/>';});
   svg.innerHTML=s;
-  $('tlist').innerHTML='<div class="tl" style="margin:8px 0 2px">'+L.length+' reading'+(L.length===1?'':'s')+'. Change any time or temperature to fix it, or use ✕ to remove one.</div>'+L.map(function(p,i){return '<div class="rrow"><input type="time" data-i="'+i+'" data-k="t" value="'+hh(p.t)+'"><input type="number" inputmode="decimal" data-i="'+i+'" data-k="T" value="'+p.T+'">°F <button class="mini" data-del="'+i+'" type="button">✕</button></div>';}).join('')+(S.offAt?'<div class="rrow">Oven turned off at <input type="time" data-k="off" value="'+hh(S.offAt)+'"></div>':'');
+  q('tlist').innerHTML='<div class="tl" style="margin:8px 0 2px">'+L.length+' reading'+(L.length===1?'':'s')+'. Change any time or temperature to fix it, or use ✕ to remove one.</div>'+L.map(function(p,i){return '<div class="rrow"><input type="time" data-i="'+i+'" data-k="t" value="'+hh(p.t)+'"><input type="number" inputmode="decimal" data-i="'+i+'" data-k="T" value="'+p.T+'">°F <button class="mini" data-del="'+i+'" type="button">✕</button></div>';}).join('')+(S.offAt?'<div class="rrow">Oven turned off at <input type="time" data-k="off" value="'+hh(S.offAt)+'"></div>':'');
 }
-window.__logUI=logUI;
-function hh(ms){var d=new Date(ms),h=d.getHours(),m=d.getMinutes();return (h<10?'0':'')+h+':'+(m<10?'0':'')+m;}
-function atTime(hhmm,ref){var p=hhmm.split(':'),d=new Date(ref);d.setHours(+p[0],+p[1],0,0);return d.getTime();}
 function addTemp(){
-  var v=parseFloat($('tin').value);if(isNaN(v)||v<30||v>212)return;
-  var t=Date.now(),a=$('tat').value;
+  var v=parseFloat(q('tin').value);if(isNaN(v)||v<30||v>212)return;
+  var t=Date.now(),a=q('tat').value;
   if(a){t=atTime(a,Date.now());if(t>Date.now()+600000)t-=86400000;}
-  S.log.push({t:t,T:v});S.log.sort(function(x,y){return x.t-y.t;});
-  $('tin').value='';$('tat').value='';save();logUI();
+  S[key].push({t:t,T:v});S[key].sort(function(x,y){return x.t-y.t;});
+  q('tin').value='';q('tat').value='';save();logAll();
 }
-$('tlist').addEventListener('change',function(e){
+q('tlist').addEventListener('change',function(e){
   var el=e.target,k=el.getAttribute('data-k'),i=+el.getAttribute('data-i');
   if(k==='off'&&el.value){S.offAt=atTime(el.value,S.offAt);}
-  else if(k==='t'&&el.value&&S.log[i]){S.log[i].t=atTime(el.value,S.log[i].t);S.log.sort(function(x,y){return x.t-y.t;});}
-  else if(k==='T'&&S.log[i]){var v=parseFloat(el.value);if(!isNaN(v)&&v>=30&&v<=212)S.log[i].T=v;}
-  save();logUI();
+  else if(k==='t'&&el.value&&S[key][i]){S[key][i].t=atTime(el.value,S[key][i].t);S[key].sort(function(x,y){return x.t-y.t;});}
+  else if(k==='T'&&S[key][i]){var v=parseFloat(el.value);if(!isNaN(v)&&v>=30&&v<=212)S[key][i].T=v;}
+  save();logAll();
 });
-$('tlist').addEventListener('click',function(e){
+q('tlist').addEventListener('click',function(e){
   var d=e.target.getAttribute&&e.target.getAttribute('data-del');
-  if(d!==null&&d!==undefined&&S.log[+d]){S.log.splice(+d,1);save();logUI();}
+  if(d!==null&&d!==undefined&&S[key][+d]){S[key].splice(+d,1);save();logAll();}
 });
-$('tadd').addEventListener('click',addTemp);
-$('tin').addEventListener('keydown',function(e){if(e.key==='Enter')addTemp();});
-$('tundo').addEventListener('click',function(){S.log.pop();save();logUI();});
-$('tclr').addEventListener('click',function(){S.log=[];save();logUI();});
-$('oven').value=S.oven;$('oven').addEventListener('input',function(){var v=parseFloat($('oven').value);if(v>110){S.oven=v;save();logUI();}});
+q('tadd').addEventListener('click',addTemp);
+q('tin').addEventListener('keydown',function(e){if(e.key==='Enter')addTemp();});
+q('tundo').addEventListener('click',function(){S[key].pop();save();logAll();});
+q('tclr').addEventListener('click',function(){S[key]=[];save();logAll();});
+return draw;
+}
+/* second log: a copy of the first panel, without the oven field */
+var p2=$('tlog').cloneNode(true);
+p2.querySelector('#oven').parentNode.remove();
+[p2].concat([].slice.call(p2.querySelectorAll('[id]'))).forEach(function(el){el.id+='2';});
+p2.querySelector('p.tl:last-child').remove();
+$('tlog').parentNode.insertBefore(p2,$('tlog').nextSibling);
+var LOGS=[makeLog('','log'),makeLog('2','log2')];
+function logAll(){
+  $('tlog2').style.display=S.n>1?'':'none';
+  [0,1].forEach(function(i){$(i?'tlog2':'tlog').querySelector('h3').textContent=S.n>1?'Roast '+(i+1)+' ('+S.wts[i]+' lb) temperature log':'Temperature log & finish estimate';});
+  LOGS[0]();if(S.n>1)LOGS[1]();
+}
+window.__logUI=logAll;
+
+function hh(ms){var d=new Date(ms),h=d.getHours(),m=d.getMinutes();return (h<10?'0':'')+h+':'+(m<10?'0':'')+m;}
+function atTime(hhmm,ref){var p=hhmm.split(':'),d=new Date(ref);d.setHours(+p[0],+p[1],0,0);return d.getTime();}
+$('oven').value=S.oven;$('oven').addEventListener('input',function(){var v=parseFloat($('oven').value);if(v>110){S.oven=v;save();logAll();}});
 
 /* ---------- saved data ---------- */
 function saveInfo(){
   $('saveinfo').textContent=STORE.ok?'Checks, readings, timers and settings are saved on this device and reload with the page. Safari can clear a site’s data after about a week without a visit, so copy a backup code if you want to keep them.':STORE.tab?'This browser is blocking permanent storage (private mode or an embedded viewer), so data is kept for this tab only and can be lost if the page is closed or reset. Copy a backup code to be safe.':'This viewer is not saving anything. Copy a backup code to keep your progress.';
 }
-function refreshAll(){sync();$('serve').value=S.serve;$('oven').value=S.oven;sizeUI();doneUI();text();update();plan();tick();logUI();chipsUI();}
-function defaults(){return {n:1,wts:[7,7],checks:{},wt:7,serve:'18:00',target:125,timers:{},log:[],oven:200,offAt:0};}
+function refreshAll(){sync();$('serve').value=S.serve;$('oven').value=S.oven;sizeUI();doneUI();text();update();plan();tick();logAll();chipsUI();}
+function defaults(){return {n:1,wts:[7,7],checks:{},wt:7,serve:'18:00',target:125,timers:{},log:[],log2:[],oven:200,offAt:0};}
 $('bk').addEventListener('click',function(){
   var code='PRIB1:'+btoa(JSON.stringify(S)),bx=$('bkbox');bx.style.display='block';bx.value=code;
   var done=function(ok){$('bkmsg').textContent=ok?'Backup code copied. Paste it somewhere safe (Notes, a message to yourself).':'Select the code above and copy it manually.';};
@@ -532,14 +550,14 @@ $('ca').addEventListener('click',function(){
   clearTimeout(caT);caT=null;b.textContent='Clear all saved data';
   var d=defaults();Object.keys(S).forEach(function(k){delete S[k];});for(var k in d)S[k]=d[k];
   try{localStorage.removeItem(KEY);}catch(e){}try{sessionStorage.removeItem(KEY);}catch(e){}
-  save();$('tin').value='';refreshAll();$('bkmsg').textContent='All saved data cleared.';
+  save();$('tin').value='';$('tin2').value='';refreshAll();$('bkmsg').textContent='All saved data cleared.';
 });
 window.addEventListener('pagehide',save);
 document.addEventListener('visibilitychange',function(){if(document.hidden)save();});
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 save();
 
-sizeUI();doneUI();text();update();plan();tick();logUI();
+sizeUI();doneUI();text();update();plan();tick();logAll();
 })();
 </script>
 </body>
