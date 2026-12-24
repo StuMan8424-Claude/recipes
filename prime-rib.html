@@ -143,15 +143,21 @@
     <span class="seg" id="done"><button type="button" data-t="120">Rare · 120°F</button><button type="button" data-t="125" class="on">Medium-rare · 125°F</button></span>
     <p style="margin:8px 0 0;color:var(--muted);font-size:13px">Pull the roast from the oven at this temperature; it carries over a little while resting.</p>
   </div>
+  <div class="panel noprint" id="tentry">
+    <h3>Log a reading</h3>
+    <div class="trow">
+      <label><span id="tinl">Roast 1 probe</span> °F <input type="number" id="tin" inputmode="decimal" placeholder="e.g. 84"></label>
+      <label id="tin2w">Roast 2 probe °F <input type="number" id="tin2" inputmode="decimal" placeholder="e.g. 84"></label>
+      <label>Oven set °F <input type="number" id="oven" inputmode="numeric"></label>
+    </div>
+    <div class="trow">
+      <label>Time <input type="time" id="tat"></label>
+      <button class="pri" id="tadd" type="button">Log</button>
+      <span class="tl">Leave time blank for now</span>
+    </div>
+  </div>
   <div class="panel noprint" id="tlog">
     <h3>Temperature log &amp; finish estimate</h3>
-    <div class="trow">
-      <label>Probe °F <input type="number" id="tin" inputmode="decimal" placeholder="e.g. 84"></label>
-      <label>Time <input type="time" id="tat"></label>
-      <button class="pri" id="tadd" type="button">Log reading</button>
-      <span class="tl">Leave time blank for now</span>
-      <label>Oven °F <input type="number" id="oven" inputmode="numeric"></label>
-    </div>
     <svg id="tchart" viewBox="0 0 600 240" role="img" aria-label="Probe temperature over time"></svg>
     <div id="tstat"></div>
     <div class="tl" id="tlist"></div>
@@ -333,10 +339,11 @@ function tempUI(){
 }
 [].forEach.call($('otemp').children,function(b){b.addEventListener('click',function(){setOven(+b.dataset.o);});});
 
-function setOven(v){
+function setOven(v,t){
+  t=t||Date.now();
   var had=S.log.length||(S.log2||[]).length,L=ovens(),last=L[L.length-1];
   if(!had)S.ovens=[{t:0,T:v}];
-  else if(v!==last.T){if(L.length>1&&Date.now()-last.t<120000)last.T=v;else L.push({t:Date.now(),T:v});}
+  else if(v!==last.T){if(L.length>1&&Math.abs(t-last.t)<120000)last.T=v;else{L.push({t:t,T:v});var base=L.shift();L.sort(function(x,y){return x.t-y.t;});L.unshift(base);}}
   ovenApply();
 }
 function ovenApply(){
@@ -481,7 +488,7 @@ function makeLog(sfx,key){
 function q(id){return $(id+sfx);}
 function draw(){
   var L=S[key],box=q('tstat'),svg=q('tchart');
-  if(!L.length){svg.innerHTML='';box.innerHTML='<p class="tl">Enter a probe reading and tap Log now to start. Your readings and estimates show up here.</p>';q('tlist').innerHTML='';return;}
+  if(!L.length){svg.innerHTML='';box.innerHTML='<p class="tl">Enter a reading under Log a reading to start. Your readings and estimates show up here.</p>';q('tlist').innerHTML='';return;}
   var start=L[0].t,pts=L.map(function(p){return {x:(p.t-start)/60000,T:p.T,t:p.t};}),last=pts[pts.length-1];
   var f=(S.n>1?Math.pow(S.wts[key==='log'?0:1]/7,2/3):fo())*tk(),O=Math.round(50*f),tgt=S.target,Tov=S.oven,msg=[],fn=null,fnEnd=null,offX=null,tgtX=null,targetMs=null;
   if(!S.offAt){
@@ -532,13 +539,6 @@ function draw(){
   svg.innerHTML=s;
   q('tlist').innerHTML='<div class="tl" style="margin:8px 0 2px">'+L.length+' reading'+(L.length===1?'':'s')+'. Change any time or temperature to fix it, or use ✕ to remove one.</div>'+L.map(function(p,i){return '<div class="rrow"><input type="time" data-i="'+i+'" data-k="t" value="'+hh(p.t)+'"><input type="number" inputmode="decimal" data-i="'+i+'" data-k="T" value="'+p.T+'">°F <button class="mini" data-del="'+i+'" type="button">✕</button></div>';}).join('')+(key==='log'?ovens().map(function(o,i){return i?'<div class="rrow">Oven to '+o.T+'°F at <input type="time" data-oi="'+i+'" value="'+hh(o.t)+'"> <button class="mini" data-odel="'+i+'" type="button">✕</button></div>':'';}).join(''):'')+(S.offAt?'<div class="rrow">Oven turned off at <input type="time" data-k="off" value="'+hh(S.offAt)+'"></div>':'');
 }
-function addTemp(){
-  var v=parseFloat(q('tin').value);if(isNaN(v)||v<30||v>212)return;
-  var t=Date.now(),a=q('tat').value;
-  if(a){t=atTime(a,Date.now());if(t>Date.now()+600000)t-=86400000;}
-  S[key].push({t:t,T:v});S[key].sort(function(x,y){return x.t-y.t;});
-  q('tin').value='';q('tat').value='';save();logAll();
-}
 q('tlist').addEventListener('change',function(e){
   var el=e.target,k=el.getAttribute('data-k'),i=+el.getAttribute('data-i'),oi=+el.getAttribute('data-oi');
   if(oi&&el.value&&S.ovens[oi]){S.ovens[oi].t=atTime(el.value,S.ovens[oi].t);var base=S.ovens.shift();S.ovens.sort(function(x,y){return x.t-y.t;});S.ovens.unshift(base);ovenApply();return;}
@@ -553,21 +553,19 @@ q('tlist').addEventListener('click',function(e){
   var d=e.target.getAttribute&&e.target.getAttribute('data-del');
   if(d!==null&&d!==undefined&&S[key][+d]){S[key].splice(+d,1);save();logAll();}
 });
-q('tadd').addEventListener('click',addTemp);
-q('tin').addEventListener('keydown',function(e){if(e.key==='Enter')addTemp();});
 q('tundo').addEventListener('click',function(){S[key].pop();save();logAll();});
 q('tclr').addEventListener('click',function(){S[key]=[];save();logAll();});
 return draw;
 }
-/* second log: a copy of the first panel, without the oven field */
+/* second log: a copy of the first panel */
 var p2=$('tlog').cloneNode(true);
-p2.querySelector('#oven').parentNode.remove();
 [p2].concat([].slice.call(p2.querySelectorAll('[id]'))).forEach(function(el){el.id+='2';});
 p2.querySelector('p.tl:last-child').remove();
 $('tlog').parentNode.insertBefore(p2,$('tlog').nextSibling);
 var LOGS=[makeLog('','log'),makeLog('2','log2')];
 function logAll(){
-  $('tlog2').style.display=S.n>1?'':'none';
+  $('tlog2').style.display=S.n>1?'':'none';$('tin2w').style.display=S.n>1?'':'none';
+  $('tinl').textContent=S.n>1?'Roast 1 probe':'Probe';
   [0,1].forEach(function(i){$(i?'tlog2':'tlog').querySelector('h3').textContent=S.n>1?'Roast '+(i+1)+' ('+S.wts[i]+' lb) temperature log':'Temperature log & finish estimate';});
   LOGS[0]();if(S.n>1)LOGS[1]();
 }
@@ -575,7 +573,22 @@ window.__logUI=logAll;
 
 function hh(ms){var d=new Date(ms),h=d.getHours(),m=d.getMinutes();return (h<10?'0':'')+h+':'+(m<10?'0':'')+m;}
 function atTime(hhmm,ref){var p=hhmm.split(':'),d=new Date(ref);d.setHours(+p[0],+p[1],0,0);return d.getTime();}
-$('oven').value=S.oven;$('oven').addEventListener('change',function(){var v=parseFloat($('oven').value);if(v>110&&v<=550)setOven(v);else $('oven').value=S.oven;});
+$('oven').value=S.oven;
+/* one entry spot: both probes and the oven set point, logged together */
+function addEntry(){
+  var t=Date.now(),a=$('tat').value,did=false;
+  if(a){t=atTime(a,Date.now());if(t>Date.now()+600000)t-=86400000;}
+  var o=parseFloat($('oven').value),newOven=o>110&&o<=550&&o!==S.oven;
+  [['tin','log'],['tin2','log2']].forEach(function(p,i){
+    if(i&&S.n<2)return;
+    var v=parseFloat($(p[0]).value);if(isNaN(v)||v<30||v>212)return;
+    S[p[1]].push({t:t,T:v});S[p[1]].sort(function(x,y){return x.t-y.t;});$(p[0]).value='';did=true;
+  });
+  if(newOven){setOven(o,t);did=true;}else $('oven').value=S.oven;
+  if(did){$('tat').value='';save();logAll();}
+}
+$('tadd').addEventListener('click',addEntry);
+['tin','tin2','oven'].forEach(function(id){$(id).addEventListener('keydown',function(e){if(e.key==='Enter')addEntry();});});
 
 /* ---------- saved data ---------- */
 function saveInfo(){
