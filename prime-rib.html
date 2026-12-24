@@ -156,7 +156,7 @@
     <div id="tstat"></div>
     <div class="tl" id="tlist"></div>
     <div class="trow"><button class="mini" id="tundo" type="button">Undo last</button><button class="mini" id="tclr" type="button">Clear log</button></div>
-    <p class="tl" style="margin:6px 0 0">How it estimates: the center of the roast approaches the oven temperature exponentially (Newton's law of heating). While the oven is on, the page fits a line to ln(oven − probe) against time from your readings and solves for when it reaches the oven-off temperature. After you check off "oven OFF", it fits the heating rate against temperature to find where the roast levels off and when it crosses your target. It's a rough guide that gets better with more readings: log one every 10–15 minutes. The thermometer always wins.</p>
+    <p class="tl" style="margin:6px 0 0">How it estimates: the center of the roast approaches the oven temperature exponentially (Newton's law of heating). While the oven is on, the page finds the heating rate that best matches your readings, allowing for each oven temperature change you log, and solves for when the roast reaches the oven-off temperature. A real oven takes a few minutes to catch up after a change. After you check off "oven OFF", it fits the heating rate against temperature to find where the roast levels off and when it crosses your target. It's a rough guide that gets better with more readings: log one every 10–15 minutes. The thermometer always wins.</p>
   </div>
   <ol id="s2"></ol>
 
@@ -331,7 +331,18 @@ function tempUI(){
   [].forEach.call($('otemp').children,function(b){b.classList.toggle('on',+b.dataset.o===(hot()?250:200));});
   ALL.forEach(function(o){if(o.inp)o.inp.dispatchEvent(new Event('input'));});
 }
-[].forEach.call($('otemp').children,function(b){b.addEventListener('click',function(){var had=S.log.length||(S.log2||[]).length;if(+b.dataset.o!==(hot()?250:200))S.ovenAt=had?Date.now():0;S.temp=S.oven=+b.dataset.o;$('oven').value=S.oven;save();tempUI();text();update();plan();});});
+[].forEach.call($('otemp').children,function(b){b.addEventListener('click',function(){setOven(+b.dataset.o);});});
+
+function setOven(v){
+  var had=S.log.length||(S.log2||[]).length,L=ovens(),last=L[L.length-1];
+  if(!had)S.ovens=[{t:0,T:v}];
+  else if(v!==last.T){if(L.length>1&&Date.now()-last.t<120000)last.T=v;else L.push({t:Date.now(),T:v});}
+  ovenApply();
+}
+function ovenApply(){
+  var L=ovens();S.oven=L[L.length-1].T;S.temp=S.oven>=225?250:200;$('oven').value=S.oven;
+  save();tempUI();text();update();plan();logAll();
+}
 
 /* ---------- doneness ---------- */
 [].forEach.call($('done').children,function(b){
@@ -421,12 +432,38 @@ $('wake').addEventListener('click',function(){
 S.log=S.log||[];S.oven=S.oven||200;S.offAt=S.offAt||0;
 function lin(xs,ys){var n=xs.length,sx=0,sy=0,sxx=0,sxy=0,i;for(i=0;i<n;i++){sx+=xs[i];sy+=ys[i];sxx+=xs[i]*xs[i];sxy+=xs[i]*ys[i];}
   var d=n*sxx-sx*sx;if(Math.abs(d)<1e-9)return null;var m=(n*sxy-sx*sy)/d;return {m:m,b:(sy-m*sx)/n};}
-function e1(pts,Tov,Tt){
-  pts=pts.filter(function(p){return p.T<Tov-1;});
-  if(pts.length<3||pts[pts.length-1].x-pts[0].x<10||Tov-Tt<=0)return null;
-  var f=lin(pts.map(function(p){return p.x;}),pts.map(function(p){return Math.log(Tov-p.T);}));
-  if(!f||f.m>=-1e-6)return null;
-  return {tau:-1/f.m,tt:(Math.log(Tov-Tt)-f.b)/f.m,fn:function(x){return Tov-Math.exp(f.b+f.m*x);}};
+/* Newton heating with an oven temperature that can change: S.ovens = [{t:0,T:first},{t:ms,T:next},...] */
+function ovens(){if(!Array.isArray(S.ovens)||!S.ovens.length)S.ovens=[{t:0,T:S.oven}];return S.ovens;}
+function ovenSteps(start){return ovens().map(function(o,i){return {x:i?(o.t-start)/60000:-1e9,T:o.T};});}
+function prop(T,x0,x1,k,st){
+  for(var i=0;i<st.length;i++){var lo=Math.max(x0,st[i].x),hi=Math.min(x1,i+1<st.length?st[i+1].x:1e12);if(hi>lo)T=st[i].T-(st[i].T-T)*Math.exp(-k*(hi-lo));}
+  return T;
+}
+function fitK(pts,st){
+  var x0=pts[0].x;
+  function at(lk){
+    var k=Math.exp(lk),num=0,den=0,sse=0,A=[],B=[];
+    pts.forEach(function(p){var a=Math.exp(-k*(p.x-x0)),b=prop(0,x0,p.x,k,st);A.push(a);B.push(b);num+=a*(p.T-b);den+=a*a;});
+    var T0=num/den;pts.forEach(function(p,i){var d=A[i]*T0+B[i]-p.T;sse+=d*d;});
+    return {k:k,T0:T0,sse:sse,lk:lk};
+  }
+  var lo=Math.log(1/3000),hi=Math.log(1/30),step=(hi-lo)/200,best=null,i,r;
+  for(i=0;i<=200;i++){r=at(lo+i*step);if(!best||r.sse<best.sse)best=r;}
+  var c=best.lk;for(i=-20;i<=20;i++){r=at(c+i*step/20);if(r.sse<best.sse)best=r;}
+  return best.lk<=lo+1e-6?null:best;
+}
+function e1(pts,start,Tt){
+  if(pts.length<3||pts[pts.length-1].x-pts[0].x<10)return null;
+  var st=ovenSteps(start),f=fitK(pts,st);if(!f)return null;
+  var k=f.k,xl=pts[pts.length-1].x,Tl=prop(f.T0,pts[0].x,xl,k,st);
+  function fn(x){return prop(Tl,xl,x,k,st);}
+  var tt=xl;
+  if(Tl<Tt){
+    var a=xl,b=xl+1440;if(fn(b)<Tt)return null;
+    for(var i=0;i<50;i++){var m=(a+b)/2;if(fn(m)<Tt)a=m;else b=m;}
+    tt=b;
+  }
+  return {tau:1/k,tt:tt,fn:fn};
 }
 function e2(pts,Tt){
   var r=[],T=[],i;
@@ -450,7 +487,7 @@ function draw(){
   if(!S.offAt){
     if(last.T>=offT()){msg.push(S.n>1?'<b>At '+last.T+'°F.</b> Turn the oven off (step 5) once the other roast reaches '+offT()+'°F too.':'<b>At '+last.T+'°F, so turn the oven off now (step 5).</b> The target should follow in roughly '+Math.round(30*f)+'–'+Math.round(75*f)+' min.');}
     else{
-      var now=pts.filter(function(p){return p.t>=(S.ovenAt||0)-60000;}),a=e1(now,Tov,offT()),b=e1(now.slice(-4),Tov,offT());
+      var a=e1(pts,start,offT()),b=e1(pts.slice(-4),start,offT());
       if(a){
         var ta=Math.max(last.t,start+a.tt*60000),tb=b?Math.max(last.t,start+b.tt*60000):ta,lo=Math.min(ta,tb),hi=Math.max(ta,tb),mid=(ta+tb)/2;
         msg.push('Heating time constant ≈ <b>'+Math.round(a.tau)+' min</b>. Estimated to reach '+offT()+'°F (oven off) at <b>'+hmm(lo)+(hi-lo>300000?'–'+hmm(hi):'')+'</b>.');
@@ -493,7 +530,7 @@ function draw(){
   s+='<polyline fill="none" stroke-width="2" style="stroke:var(--accent)" points="'+pts.map(function(p){return X(p.x)+','+Y(p.T);}).join(' ')+'"/>';
   pts.forEach(function(p){s+='<circle cx="'+X(p.x)+'" cy="'+Y(p.T)+'" r="4" style="fill:var(--accent)"/>';});
   svg.innerHTML=s;
-  q('tlist').innerHTML='<div class="tl" style="margin:8px 0 2px">'+L.length+' reading'+(L.length===1?'':'s')+'. Change any time or temperature to fix it, or use ✕ to remove one.</div>'+L.map(function(p,i){return '<div class="rrow"><input type="time" data-i="'+i+'" data-k="t" value="'+hh(p.t)+'"><input type="number" inputmode="decimal" data-i="'+i+'" data-k="T" value="'+p.T+'">°F <button class="mini" data-del="'+i+'" type="button">✕</button></div>';}).join('')+(S.offAt?'<div class="rrow">Oven turned off at <input type="time" data-k="off" value="'+hh(S.offAt)+'"></div>':'');
+  q('tlist').innerHTML='<div class="tl" style="margin:8px 0 2px">'+L.length+' reading'+(L.length===1?'':'s')+'. Change any time or temperature to fix it, or use ✕ to remove one.</div>'+L.map(function(p,i){return '<div class="rrow"><input type="time" data-i="'+i+'" data-k="t" value="'+hh(p.t)+'"><input type="number" inputmode="decimal" data-i="'+i+'" data-k="T" value="'+p.T+'">°F <button class="mini" data-del="'+i+'" type="button">✕</button></div>';}).join('')+(key==='log'?ovens().map(function(o,i){return i?'<div class="rrow">Oven to '+o.T+'°F at <input type="time" data-oi="'+i+'" value="'+hh(o.t)+'"> <button class="mini" data-odel="'+i+'" type="button">✕</button></div>':'';}).join(''):'')+(S.offAt?'<div class="rrow">Oven turned off at <input type="time" data-k="off" value="'+hh(S.offAt)+'"></div>':'');
 }
 function addTemp(){
   var v=parseFloat(q('tin').value);if(isNaN(v)||v<30||v>212)return;
@@ -503,13 +540,16 @@ function addTemp(){
   q('tin').value='';q('tat').value='';save();logAll();
 }
 q('tlist').addEventListener('change',function(e){
-  var el=e.target,k=el.getAttribute('data-k'),i=+el.getAttribute('data-i');
+  var el=e.target,k=el.getAttribute('data-k'),i=+el.getAttribute('data-i'),oi=+el.getAttribute('data-oi');
+  if(oi&&el.value&&S.ovens[oi]){S.ovens[oi].t=atTime(el.value,S.ovens[oi].t);var base=S.ovens.shift();S.ovens.sort(function(x,y){return x.t-y.t;});S.ovens.unshift(base);ovenApply();return;}
   if(k==='off'&&el.value){S.offAt=atTime(el.value,S.offAt);}
   else if(k==='t'&&el.value&&S[key][i]){S[key][i].t=atTime(el.value,S[key][i].t);S[key].sort(function(x,y){return x.t-y.t;});}
   else if(k==='T'&&S[key][i]){var v=parseFloat(el.value);if(!isNaN(v)&&v>=30&&v<=212)S[key][i].T=v;}
   save();logAll();
 });
 q('tlist').addEventListener('click',function(e){
+  var od=e.target.getAttribute&&+e.target.getAttribute('data-odel');
+  if(od&&S.ovens[od]){S.ovens.splice(od,1);ovenApply();return;}
   var d=e.target.getAttribute&&e.target.getAttribute('data-del');
   if(d!==null&&d!==undefined&&S[key][+d]){S[key].splice(+d,1);save();logAll();}
 });
@@ -535,14 +575,14 @@ window.__logUI=logAll;
 
 function hh(ms){var d=new Date(ms),h=d.getHours(),m=d.getMinutes();return (h<10?'0':'')+h+':'+(m<10?'0':'')+m;}
 function atTime(hhmm,ref){var p=hhmm.split(':'),d=new Date(ref);d.setHours(+p[0],+p[1],0,0);return d.getTime();}
-$('oven').value=S.oven;$('oven').addEventListener('input',function(){var v=parseFloat($('oven').value);if(v>110){S.oven=v;save();logAll();}});
+$('oven').value=S.oven;$('oven').addEventListener('change',function(){var v=parseFloat($('oven').value);if(v>110&&v<=550)setOven(v);else $('oven').value=S.oven;});
 
 /* ---------- saved data ---------- */
 function saveInfo(){
   $('saveinfo').textContent=STORE.ok?'Checks, readings, timers and settings are saved on this device and reload with the page. Safari can clear a site’s data after about a week without a visit, so copy a backup code if you want to keep them.':STORE.tab?'This browser is blocking permanent storage (private mode or an embedded viewer), so data is kept for this tab only and can be lost if the page is closed or reset. Copy a backup code to be safe.':'This viewer is not saving anything. Copy a backup code to keep your progress.';
 }
 function refreshAll(){sync();$('serve').value=S.serve;$('oven').value=S.oven;sizeUI();tempUI();doneUI();text();update();plan();tick();logAll();chipsUI();}
-function defaults(){return {n:1,wts:[7,7],checks:{},wt:7,serve:'18:00',target:125,timers:{},log:[],log2:[],oven:200,offAt:0,temp:200,ovenAt:0};}
+function defaults(){return {n:1,wts:[7,7],checks:{},wt:7,serve:'18:00',target:125,timers:{},log:[],log2:[],oven:200,offAt:0,temp:200,ovens:[]};}
 $('bk').addEventListener('click',function(){
   var code='PRIB1:'+btoa(JSON.stringify(S)),bx=$('bkbox');bx.style.display='block';bx.value=code;
   var done=function(ok){$('bkmsg').textContent=ok?'Backup code copied. Paste it somewhere safe (Notes, a message to yourself).':'Select the code above and copy it manually.';};
